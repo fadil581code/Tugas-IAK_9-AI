@@ -1,0 +1,293 @@
+{
+  "name": "Tugas 9 - AI untuk Keuangan",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 9
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        -496,
+        224
+      ],
+      "id": "9bd5e8ee-c566-4d40-b9b4-1c2515258f8f",
+      "name": "Schedule Trigger"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "362148e1-283d-48a1-94ad-302b05e64061",
+              "name": "symbols",
+              "value": "[\"AAPL\",\"TSLA\",\"MSFT\"]",
+              "type": "array"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -288,
+        224
+      ],
+      "id": "727c1a66-ecd3-44ad-bee1-fd7913a3f6ee",
+      "name": "Watchlist"
+    },
+    {
+      "parameters": {
+        "url": "=https://query1.finance.yahoo.com/v8/finance/chart/{{$json.symbols[0]}}?range=6mo&interval=1d",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        0,
+        0
+      ],
+      "id": "c9397ae2-cc94-4cf6-add9-5c1f734a11dd",
+      "name": "AAPL"
+    },
+    {
+      "parameters": {
+        "url": "=https://query1.finance.yahoo.com/v8/finance/chart/{{$json.symbols[1]}}?range=6mo&interval=1d",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        0,
+        144
+      ],
+      "id": "e95638ea-6c50-45bf-9d5f-be31fa622c3d",
+      "name": "TSLA"
+    },
+    {
+      "parameters": {
+        "numberInputs": 4
+      },
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        272,
+        176
+      ],
+      "id": "4a6252c3-2522-4183-9ecf-abf6d7859f69",
+      "name": "Merge"
+    },
+    {
+      "parameters": {
+        "chatId": "6740687744",
+        "text": "=📈 ALERT SAHAM\n\n📌 Symbol: {{$json.symbol}}\n💰 Harga: {{$json.lastPrice}}\n\n📊 MA50: {{$json.ma50.toFixed(2)}}\n📊 MA200: {{$json.ma200.toFixed(2)}}\n\n⚡ RSI: {{$json.rsi14.toFixed(2)}}\n\n🚨 Signal:\n{{$json.signal}}",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        720,
+        208
+      ],
+      "id": "47b68382-971a-4f36-8c44-a2b83c9be96c",
+      "name": "Send a text message",
+      "webhookId": "65c6d07e-e397-4f50-8cde-0b02ad8110d1",
+      "credentials": {
+        "telegramApi": {
+          "id": "VU5O2KOxRssKmyQG",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "url": "https://query1.finance.yahoo.com/v8/finance/chart/BTC-USD?range=1d&interval=5m",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        0,
+        432
+      ],
+      "id": "578b8ab1-ed54-409f-b96f-77f6a5ddbb1a",
+      "name": "BTC"
+    },
+    {
+      "parameters": {
+        "url": "=https://query1.finance.yahoo.com/v8/finance/chart/{{$json.symbols[2]}}?range=6mo&interval=1d",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        0,
+        288
+      ],
+      "id": "7f95ad04-dadf-4802-a99a-d1d7ea68143b",
+      "name": "MSFT"
+    },
+    {
+      "parameters": {
+        "jsCode": "function sma(arr, period){\n  const slice = arr.slice(-period);\n  return slice.reduce((a,b)=>a+b,0)/period;\n}\n\nfunction rsi(prices, period=14){\n  let gains = 0;\n  let losses = 0;\n\n  for(let i=prices.length-period; i<prices.length-1; i++){\n    let diff = prices[i+1]-prices[i];\n    if(diff > 0) gains += diff;\n    else losses -= diff;\n  }\n\n  let rs = gains / losses;\n  return 100 - (100/(1+rs));\n}\n\nlet output = [];\n\nfor (item of items){\n\nconst result = item.json.chart.result[0];\nconst closes = result.indicators.quote[0].close.filter(v => v);\n\nconst symbol = result.meta.symbol;\nconst lastPrice = closes[closes.length-1];\n\nconst ma50 = sma(closes,50);\nconst ma200 = sma(closes,200);\nconst rsi14 = rsi(closes,14);\n\nlet signal = \"Netral\";\n\nif(ma50 > ma200) signal = \"Golden Cross BUY\";\nif(ma50 < ma200) signal = \"Death Cross SELL\";\nif(rsi14 < 30) signal = \"RSI Oversold BUY\";\nif(rsi14 > 70) signal = \"RSI Overbought SELL\";\n\noutput.push({\njson:{\nsymbol,\nlastPrice,\nma50,\nma200,\nrsi14,\nsignal\n}\n});\n\n}\n\nreturn output;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        496,
+        208
+      ],
+      "id": "7ab24dfb-fc19-4745-a277-43c1fc9fe9c3",
+      "name": "Analyze Signals"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Watchlist",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Watchlist": {
+      "main": [
+        [
+          {
+            "node": "AAPL",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "MSFT",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "TSLA",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "BTC",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AAPL": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "TSLA": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Merge": {
+      "main": [
+        [
+          {
+            "node": "Analyze Signals",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "MSFT": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 2
+          }
+        ]
+      ]
+    },
+    "BTC": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 3
+          }
+        ]
+      ]
+    },
+    "Analyze Signals": {
+      "main": [
+        [
+          {
+            "node": "Send a text message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "150a628e-c6e9-4086-8a15-8bdf62779f9c",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "6cbcd22531a8e2e4a2afbe786bab43ba22cb7848e4ad78ec749658164cf94471"
+  },
+  "id": "HFTiBeuIeFfNqWMO",
+  "tags": []
+}
